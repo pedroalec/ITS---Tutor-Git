@@ -11,6 +11,7 @@ lerna-debug.log*
 
 node_modules/
 package-lock.json
+bun.lock
 pnpm-lock.yaml
 yarn.lock
 yarn-error.log*

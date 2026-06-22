@@ -4,20 +4,41 @@ Este projeto é uma aplicação React/Vite que usa TypeScript, Tailwind e a pilh
 
 ## Requisitos
 
-- Node.js 18+ (recomendado 20+)
-- npm ou outro gerenciador de pacotes compatível
+- Docker
+- Docker Compose (opcional para `docker-compose.yml`)
 
-## Instalação
+## Rodando em container
 
-No diretório do projeto, rode:
+### Build e start
 
 ```bash
-npm install
+docker compose up --build
 ```
 
-Isso instala todas as dependências listadas em `package.json`.
+Isso cria o container, instala dependências dentro dele e expõe `http://localhost:5173`.
 
-## Rodando em modo de desenvolvimento
+### Apenas iniciar o container
+
+```bash
+docker compose up
+```
+
+### Parar e remover container
+
+```bash
+docker compose down
+```
+
+## Quando não usar container
+
+Se quiser rodar localmente sem container, mantenha o `.gitignore` e remova `node_modules/` do repositório antes de usar:
+
+```bash
+git rm -r --cached node_modules
+rm -rf node_modules
+```
+
+## Rodando em modo de desenvolvimento (não container)
 
 ```bash
 npm run dev
