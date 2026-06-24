@@ -109,6 +109,33 @@ export function applyScenario(s: SimState, scenario?: string): SimState {
     s.hasRemote = false;
     s.remoteAhead = false;
   }
+  if (scenario === "diverged-branches") {
+    s.initialized = true;
+    s.workingFiles = [];
+    const c1 = addCommit(s, "init", [], "main", "root");
+    const c2 = addCommit(s, "feat: base compartilhada", [c1.id], "main");
+    s.branchHeads["feature"] = c2.id;
+    s.currentBranch = "feature";
+    s.head = s.branchHeads.feature;
+    addCommit(s, "feat: trabalho na feature", [c2.id], "feature");
+    s.currentBranch = "main";
+    s.head = s.branchHeads.main;
+    addCommit(s, "fix: ajuste na main", [c2.id], "main");
+    s.hasRemote = false;
+    s.remoteAhead = false;
+    s.localAhead = 0;
+  }
+  if (scenario === "remote-collab") {
+    s.initialized = true;
+    s.workingFiles = ["README.md", "CHANGELOG.md"];
+    const c1 = addCommit(s, "chore: bootstrap do projeto", [], "main", "root");
+    addCommit(s, "docs: descreve o fluxo inicial", [c1.id], "main");
+    s.currentBranch = "main";
+    s.head = s.branchHeads.main;
+    s.hasRemote = true;
+    s.remoteAhead = true;
+    s.localAhead = 0;
+  }
   return s;
 }
 
@@ -348,6 +375,16 @@ export function runCommand(raw: string, prev: SimState): CommandResult {
         };
       }
 
+      if (sharedRoot && isAncestor(s, s.head, otherHead)) {
+        s.branchHeads[s.currentBranch] = otherHead;
+        s.head = otherHead;
+        s.mergedBranches.push(name);
+        return {
+          output: `Updating ${shortRef(prev.head)}..${shortRef(otherHead)}\nFast-forward`,
+          state: s,
+        };
+      }
+
       const parents = [s.head, otherHead].filter(Boolean) as string[];
       const msg = `Merge branch '${name}' into ${s.currentBranch}`;
       addCommit(s, msg, parents, s.currentBranch, "merge");
@@ -382,6 +419,34 @@ export function runCommand(raw: string, prev: SimState): CommandResult {
         state: s,
       };
   }
+}
+
+function isAncestor(
+  s: SimState,
+  ancestor: string | null,
+  descendant: string | null,
+): boolean {
+  if (!ancestor || !descendant) return false;
+  if (ancestor === descendant) return true;
+
+  const stack = [descendant];
+  const seen = new Set<string>();
+
+  while (stack.length) {
+    const current = stack.pop()!;
+    if (seen.has(current)) continue;
+    seen.add(current);
+    if (current === ancestor) return true;
+    const commit = s.commits.find((item) => item.id === current);
+    if (!commit) continue;
+    stack.push(...commit.parents);
+  }
+
+  return false;
+}
+
+function shortRef(ref: string | null) {
+  return ref ? ref.slice(0, 7) : "0000000";
 }
 
 /** true se os dois commits compartilham alguma raiz no grafo. */

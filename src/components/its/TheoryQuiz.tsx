@@ -59,13 +59,33 @@ export function TheoryQuiz({ questions, onAnswered }: Props) {
       <div className="flex flex-col gap-4">
         {questions.map((q, qi) => {
           const s = states[q.id];
+          const tone =
+            q.difficulty === "difícil"
+              ? "bg-destructive/10 text-destructive"
+              : q.difficulty === "médio"
+                ? "bg-warning/10 text-warning"
+                : "bg-success/10 text-success";
           return (
             <div key={q.id} className="rounded-xl border border-border bg-card/60 p-4">
               <div className="mb-3 flex items-start gap-3">
                 <span className="mt-0.5 font-mono text-xs text-muted-foreground">
                   {String(qi + 1).padStart(2, "0")}
                 </span>
-                <p className="text-sm font-medium leading-relaxed">{q.prompt}</p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+                        tone,
+                      )}
+                    >
+                      {q.difficulty}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-sm font-medium leading-relaxed">
+                    {q.prompt}
+                  </p>
+                </div>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 {q.options.map((opt, i) => {

@@ -46,6 +46,21 @@ npm run dev
 
 O Vite inicia um servidor de desenvolvimento. Normalmente o site fica disponível em `http://localhost:5173`.
 
+## Persistência do ITS
+
+O projeto agora mantém um banco SQLite local em `.data/gittutor.sqlite` para sustentar o backend inicial do tutor.
+
+Essa camada já cobre:
+
+- progresso sincronizado por aluno
+- identidade simples do aluno (nome e turma)
+- painel agregado da turma no modo professor
+- histórico de tentativas, bugs e dicas para leitura pedagógica
+- recomendações adaptativas de próximo passo para o aluno
+- trilha de recuperação, revisão espaçada e sequência progressiva de missões
+
+O identificador do aluno é gerado no navegador e o restante dos dados é salvo pelo servidor local da aplicação.
+
 ## Build de produção
 
 ```bash

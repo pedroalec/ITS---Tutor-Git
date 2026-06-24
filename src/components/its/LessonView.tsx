@@ -14,13 +14,23 @@ import {
 interface Props {
   lesson: NodeLesson;
   nodeId: string;
+  preferredSectionId?: string;
   /** Notifica quando o aluno terminou de ler todas as seções. */
   onComplete?: () => void;
+  /** Reporta progresso de leitura para a tela principal. */
+  onProgressChange?: (readCount: number, total: number) => void;
   /** Próxima ação sugerida (ir para teoria). */
   onAdvance?: () => void;
 }
 
-export function LessonView({ lesson, nodeId, onComplete, onAdvance }: Props) {
+export function LessonView({
+  lesson,
+  nodeId,
+  preferredSectionId,
+  onComplete,
+  onProgressChange,
+  onAdvance,
+}: Props) {
   const [openId, setOpenId] = useState<string>(lesson.sections[0]?.id ?? "");
   const [read, setRead] = useState<Record<string, boolean>>({});
 
@@ -30,9 +40,18 @@ export function LessonView({ lesson, nodeId, onComplete, onAdvance }: Props) {
     setRead({});
   }, [nodeId, lesson]);
 
+  useEffect(() => {
+    if (!preferredSectionId) return;
+    setOpenId(preferredSectionId);
+  }, [preferredSectionId]);
+
   const total = lesson.sections.length;
   const doneCount = lesson.sections.filter((s) => read[s.id]).length;
   const allRead = doneCount === total && total > 0;
+
+  useEffect(() => {
+    onProgressChange?.(doneCount, total);
+  }, [doneCount, onProgressChange, total]);
 
   function toggle(id: string) {
     setOpenId((cur) => (cur === id ? "" : id));
@@ -54,8 +73,12 @@ export function LessonView({ lesson, nodeId, onComplete, onAdvance }: Props) {
         <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
           <BookOpen className="h-3.5 w-3.5" /> Material de estudo
         </div>
-        <h3 className="mt-1 text-lg font-semibold">Aprenda antes de praticar</h3>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{lesson.intro}</p>
+        <h3 className="mt-1 text-lg font-semibold">
+          Aprenda antes de praticar
+        </h3>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          {lesson.intro}
+        </p>
       </div>
 
       {/* Objetivos */}
@@ -65,7 +88,10 @@ export function LessonView({ lesson, nodeId, onComplete, onAdvance }: Props) {
         </div>
         <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
           {lesson.objectives.map((o, i) => (
-            <li key={i} className="flex items-start gap-2 text-xs leading-relaxed text-foreground/90">
+            <li
+              key={i}
+              className="flex items-start gap-2 text-xs leading-relaxed text-foreground/90"
+            >
               <span className="mt-0.5 font-mono text-[10px] text-muted-foreground">
                 {String(i + 1).padStart(2, "0")}
               </span>
@@ -114,11 +140,19 @@ export function LessonView({ lesson, nodeId, onComplete, onAdvance }: Props) {
                         : "bg-primary/10 text-primary",
                     )}
                   >
-                    {isRead ? <CheckCircle2 className="h-3.5 w-3.5" /> : idx + 1}
+                    {isRead ? (
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    ) : (
+                      idx + 1
+                    )}
                   </span>
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold">{s.title}</div>
-                    <div className="mt-0.5 text-xs text-muted-foreground">{s.summary}</div>
+                    <div className="truncate text-sm font-semibold">
+                      {s.title}
+                    </div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      {s.summary}
+                    </div>
                   </div>
                 </div>
                 <ChevronDown
@@ -153,7 +187,9 @@ export function LessonView({ lesson, nodeId, onComplete, onAdvance }: Props) {
                           >
                             <div className="flex items-center gap-2">
                               <span className="text-primary">$</span>
-                              <span className="text-foreground">{ex.command}</span>
+                              <span className="text-foreground">
+                                {ex.command}
+                              </span>
                             </div>
                             {ex.output && (
                               <pre className="mt-1 whitespace-pre-wrap pl-4 text-muted-foreground">
@@ -175,7 +211,8 @@ export function LessonView({ lesson, nodeId, onComplete, onAdvance }: Props) {
                     <div className="flex items-start gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-foreground/90">
                       <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
                       <span>
-                        <strong className="text-primary">Analogia:</strong> {s.analogy}
+                        <strong className="text-primary">Analogia:</strong>{" "}
+                        {s.analogy}
                       </span>
                     </div>
                   )}
@@ -207,7 +244,9 @@ export function LessonView({ lesson, nodeId, onComplete, onAdvance }: Props) {
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-success">
           <Sparkles className="h-3.5 w-3.5" /> Resumo
         </div>
-        <p className="mt-1.5 text-sm leading-relaxed text-foreground/90">{lesson.takeaway}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-foreground/90">
+          {lesson.takeaway}
+        </p>
       </div>
 
       {/* CTA avançar */}

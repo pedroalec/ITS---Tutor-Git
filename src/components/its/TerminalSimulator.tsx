@@ -1,16 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  BUG_INTERVENTIONS,
   applyScenario,
   initialState,
   runCommand,
   type SimState,
 } from "@/lib/git-simulator";
+import {
+  getBugIntervention,
+  type ActiveIntervention,
+} from "@/lib/its-pedagogy";
 import type { PracticalChallenge } from "@/lib/its-domain";
 import { HintDeck } from "./HintDeck";
 import { CommitGraph } from "./CommitGraph";
 import { cn } from "@/lib/utils";
-import { RotateCcw, Terminal as TerminalIcon, Trophy, AlertTriangle } from "lucide-react";
+import {
+  AlertTriangle,
+  Brain,
+  CheckCircle2,
+  Compass,
+  RotateCcw,
+  Terminal as TerminalIcon,
+  Trophy,
+} from "lucide-react";
 
 interface Line {
   kind: "prompt" | "stdout" | "stderr" | "system";
@@ -19,13 +30,22 @@ interface Line {
 
 interface Props {
   challenge: PracticalChallenge;
+  onAttemptStart: (trigger: "load" | "reset") => void;
   onSolved: (hintsUsed: number) => void;
   onBug: (bug: string) => void;
   onHintDrawn: (hintIndex: number) => void;
 }
 
-export function TerminalSimulator({ challenge, onSolved, onBug, onHintDrawn }: Props) {
-  const [state, setState] = useState<SimState>(() => applyScenario(initialState(), challenge.setup));
+export function TerminalSimulator({
+  challenge,
+  onAttemptStart,
+  onSolved,
+  onBug,
+  onHintDrawn,
+}: Props) {
+  const [state, setState] = useState<SimState>(() =>
+    applyScenario(initialState(), challenge.setup),
+  );
   const [history, setHistory] = useState<Line[]>([
     { kind: "system", text: `Cenário: ${challenge.scenario}` },
   ]);
@@ -33,7 +53,11 @@ export function TerminalSimulator({ challenge, onSolved, onBug, onHintDrawn }: P
   const [executed, setExecuted] = useState<string[]>([]);
   const [solved, setSolved] = useState(false);
   const [hintsUsed, setHintsUsed] = useState(0);
-  const [intervention, setIntervention] = useState<string | null>(null);
+  const [intervention, setIntervention] = useState<ActiveIntervention | null>(
+    null,
+  );
+  const [bugCounts, setBugCounts] = useState<Record<string, number>>({});
+  const loadAttemptMarkerRef = useRef<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -45,7 +69,14 @@ export function TerminalSimulator({ challenge, onSolved, onBug, onHintDrawn }: P
     setSolved(false);
     setHintsUsed(0);
     setIntervention(null);
-  }, [challenge.id, challenge.setup, challenge.scenario]);
+    setBugCounts({});
+
+    const marker = `${challenge.id}:load`;
+    if (loadAttemptMarkerRef.current !== marker) {
+      loadAttemptMarkerRef.current = marker;
+      onAttemptStart("load");
+    }
+  }, [challenge.id, challenge.scenario, challenge.setup]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
@@ -61,7 +92,12 @@ export function TerminalSimulator({ challenge, onSolved, onBug, onHintDrawn }: P
       ...h,
       { kind: "prompt", text: raw },
       ...(result.output
-        ? [{ kind: result.error ? ("stderr" as const) : ("stdout" as const), text: result.output }]
+        ? [
+            {
+              kind: result.error ? ("stderr" as const) : ("stdout" as const),
+              text: result.output,
+            },
+          ]
         : []),
     ]);
 
@@ -69,11 +105,10 @@ export function TerminalSimulator({ challenge, onSolved, onBug, onHintDrawn }: P
     setExecuted(nextExecuted);
 
     if (result.bug) {
-      const msg = BUG_INTERVENTIONS[result.bug];
-      if (msg) {
-        setIntervention(msg);
-        onBug(result.bug);
-      }
+      const repeatCount = (bugCounts[result.bug] ?? 0) + 1;
+      setBugCounts((current) => ({ ...current, [result.bug!]: repeatCount }));
+      setIntervention(getBugIntervention(result.bug, repeatCount));
+      onBug(result.bug);
     } else {
       setIntervention(null);
     }
@@ -96,6 +131,8 @@ export function TerminalSimulator({ challenge, onSolved, onBug, onHintDrawn }: P
     setExecuted([]);
     setSolved(false);
     setIntervention(null);
+    setBugCounts({});
+    onAttemptStart("reset");
   }
 
   function handleHint(idx: number) {
@@ -120,13 +157,22 @@ export function TerminalSimulator({ challenge, onSolved, onBug, onHintDrawn }: P
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
             <TerminalIcon className="h-3.5 w-3.5" /> Desafio prático
-            <span className={cn("inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px]", diffStyle)}>
-              {challenge.difficulty === "desastre" && <AlertTriangle className="h-3 w-3" />}
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px]",
+                diffStyle,
+              )}
+            >
+              {challenge.difficulty === "desastre" && (
+                <AlertTriangle className="h-3 w-3" />
+              )}
               {challenge.difficulty}
             </span>
           </div>
           <h3 className="mt-1 text-lg font-semibold">{challenge.brief}</h3>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{challenge.scenario}</p>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            {challenge.scenario}
+          </p>
         </div>
         <button
           onClick={reset}
@@ -167,7 +213,9 @@ export function TerminalSimulator({ challenge, onSolved, onBug, onHintDrawn }: P
                 <div key={i} className="whitespace-pre-wrap">
                   {line.kind === "prompt" && (
                     <>
-                      <span style={{ color: "var(--color-terminal-prompt)" }}>➜</span>{" "}
+                      <span style={{ color: "var(--color-terminal-prompt)" }}>
+                        ➜
+                      </span>{" "}
                       <span style={{ color: "var(--color-terminal-muted)" }}>
                         ~/project ({state.currentBranch})
                       </span>{" "}
@@ -176,17 +224,24 @@ export function TerminalSimulator({ challenge, onSolved, onBug, onHintDrawn }: P
                   )}
                   {line.kind === "stdout" && <span>{line.text}</span>}
                   {line.kind === "stderr" && (
-                    <span style={{ color: "var(--color-terminal-error)" }}>{line.text}</span>
+                    <span style={{ color: "var(--color-terminal-error)" }}>
+                      {line.text}
+                    </span>
                   )}
                   {line.kind === "system" && (
-                    <span style={{ color: "var(--color-terminal-muted)" }}>{`// ${line.text}`}</span>
+                    <span
+                      style={{ color: "var(--color-terminal-muted)" }}
+                    >{`// ${line.text}`}</span>
                   )}
                 </div>
               ))}
 
               <div className="mt-1 flex items-center">
                 <span style={{ color: "var(--color-terminal-prompt)" }}>➜</span>
-                <span className="ml-2" style={{ color: "var(--color-terminal-muted)" }}>
+                <span
+                  className="ml-2"
+                  style={{ color: "var(--color-terminal-muted)" }}
+                >
                   ~/project ({state.currentBranch})
                 </span>
                 <input
@@ -205,11 +260,73 @@ export function TerminalSimulator({ challenge, onSolved, onBug, onHintDrawn }: P
           </div>
 
           {intervention && (
-            <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
-              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-warning">
-                Intervenção pedagógica · Buggy Rule detectada
+            <div className="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-warning">
+                    <Brain className="h-3.5 w-3.5" />
+                    Intervenção pedagógica
+                  </div>
+                  <h4 className="text-sm font-semibold text-foreground">
+                    {intervention.title}
+                  </h4>
+                </div>
+                <span className="rounded-full border border-warning/30 bg-warning/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-warning">
+                  ocorrência {intervention.repeatCount}
+                </span>
               </div>
-              <p className="text-foreground/90">{intervention}</p>
+
+              <p className="mt-3 text-foreground/90">
+                <strong>Diagnóstico:</strong> {intervention.diagnosis}
+              </p>
+
+              <div className="mt-3 rounded-md border border-warning/25 bg-background/30 p-3">
+                <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-warning">
+                  <Compass className="h-3.5 w-3.5" />
+                  Conceito-chave
+                </div>
+                <p className="mt-1 text-foreground/90">
+                  {intervention.concept}
+                </p>
+              </div>
+
+              <div className="mt-3">
+                <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-warning">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Antes da próxima tentativa
+                </div>
+                <ul className="mt-2 space-y-1.5 text-foreground/90">
+                  {intervention.recoverySteps.map((step) => (
+                    <li key={step} className="flex items-start gap-2">
+                      <span className="mt-0.5 text-warning">•</span>
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {intervention.example && (
+                <div className="mt-3 rounded-md border border-border/60 bg-background/50 px-3 py-2 font-mono text-xs text-primary">
+                  {intervention.example}
+                </div>
+              )}
+
+              <div className="mt-3 rounded-md border border-primary/20 bg-primary/8 p-3 text-foreground/90">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+                  Pergunta de checagem
+                </div>
+                <p className="mt-1">{intervention.reflectionPrompt}</p>
+              </div>
+
+              {intervention.repeatCount > 1 &&
+                intervention.repeatedGuidance && (
+                  <div className="mt-3 rounded-md border border-destructive/20 bg-destructive/8 p-3 text-foreground/90">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-destructive">
+                      Reforço por repetição
+                    </div>
+                    <p className="mt-1">{intervention.repeatedGuidance}</p>
+                  </div>
+                )}
             </div>
           )}
 

@@ -1,4 +1,4 @@
-import type { NodeId } from "./its-domain";
+import type { NodeId, PracticalChallenge } from "./its-domain";
 import { DOMAIN_NODES } from "./its-domain";
 
 export interface NodeProficiency {
@@ -7,6 +7,11 @@ export interface NodeProficiency {
 }
 
 export type ProficiencyMap = Record<NodeId, NodeProficiency>;
+export type MissionStatus =
+  | "locked"
+  | "available"
+  | "in_progress"
+  | "completed";
 
 export const INITIAL_PROFICIENCY: ProficiencyMap = {
   A: { theory: 0, practical: 0 },
@@ -31,4 +36,53 @@ export function isUnlocked(id: NodeId, map: ProficiencyMap): boolean {
 
 export function clamp(n: number) {
   return Math.max(0, Math.min(100, n));
+}
+
+export function theoryGainForAnswer(
+  questionCount: number,
+  firstTry: boolean,
+): number {
+  if (questionCount <= 0) return 0;
+  const weight = firstTry ? 1 : 0.5;
+  return (100 / questionCount) * weight;
+}
+
+export function practicalGainForChallenge(
+  challenges: PracticalChallenge[],
+  challenge: PracticalChallenge,
+  hintsUsed: number,
+): number {
+  const totalReward = challenges.reduce((sum, item) => sum + item.reward, 0);
+  if (totalReward <= 0) return 0;
+
+  const rawReward = Math.max(
+    0,
+    challenge.reward - hintsUsed * challenge.hintPenalty,
+  );
+  return (rawReward / totalReward) * 100;
+}
+
+export function remainingToUnlock(total: number): number {
+  return Math.max(0, UNLOCK_THRESHOLD - total);
+}
+
+export function nextNodeId(current: NodeId): NodeId | null {
+  const idx = DOMAIN_NODES.findIndex((node) => node.id === current);
+  if (idx === -1 || idx === DOMAIN_NODES.length - 1) return null;
+  return DOMAIN_NODES[idx + 1]?.id ?? null;
+}
+
+export function missionStatus({
+  completed,
+  locked,
+  started,
+}: {
+  completed: boolean;
+  locked?: boolean;
+  started: boolean;
+}): MissionStatus {
+  if (locked) return "locked";
+  if (completed) return "completed";
+  if (started) return "in_progress";
+  return "available";
 }
