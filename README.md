@@ -15,7 +15,7 @@ Este projeto é uma aplicação React/Vite que usa TypeScript, Tailwind e a pilh
 docker compose up --build
 ```
 
-Isso cria o container, instala dependências dentro dele e expõe `http://localhost:5173`.
+Isso cria o container, instala dependências dentro dele e expõe `http://localhost:3000`.
 
 ### Apenas iniciar o container
 
@@ -44,7 +44,7 @@ rm -rf node_modules
 npm run dev
 ```
 
-O Vite inicia um servidor de desenvolvimento. Normalmente o site fica disponível em `http://localhost:5173`.
+O Vite inicia um servidor de desenvolvimento em `http://127.0.0.1:3000`.
 
 ## Persistência do ITS
 
@@ -75,7 +75,7 @@ Isso gera os arquivos otimizados na pasta `dist`.
 npm run preview
 ```
 
-Use este comando para testar a versão de produção localmente.
+Use este comando para testar a versão de produção localmente. Por padrão, o preview do Vite usa `4173` a menos que você informe outra porta.
 
 ## Qualidade de código
 
